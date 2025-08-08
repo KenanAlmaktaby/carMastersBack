@@ -1,228 +1,295 @@
 <?php
-namespace App\Http\Controllers;
 
-use App\Models\book_car_for_rent;
-use App\Models\carsforrent;
+namespace App\Http\Controllers;
+use App\Models\Area;
+use App\Models\OrderCarDetail;
+use App\Models\Orders;
+use App\Models\OrderItems;
+use App\Models\Cart;
+use App\Models\UserAddresses;
 use Illuminate\Http\Request;
-use Carbon\Carbon;
-use App\Models\payment;
 use Illuminate\Support\Facades\Auth;
-use Exception;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
-class OrderController extends Controller{
-
+class OrderController extends BaseController
+{
     public function __construct()
     {
         $this->middleware('auth:sanctum');
     }
 
-    public function orderCarForRent(Request $request)
+    public function calculateCartTotal(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'delivery_method' => 'required|string|in:pickup,delivery',
+            'address_id' => 'required_if:delivery_method,delivery|exists:user_addresses,id',
+            'payment_method' => 'required|string|in:cash,stripe',
+            'deposit_type' => 'required_if:payment_method,stripe|string|in:full,deposit',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError($validator->errors());
+        }
+
+        try {
+            $cart = Cart::with('items.item')->where('user_id', Auth::id())->first();
+
+            if (!$cart || $cart->items->isEmpty()) {
+                return $this->sendError('Cart is empty');
+            }
+
+            $subtotal = $cart->items->sum(function ($item) {
+                if ($item->item_type === 'offer' && $item->item->offer_Status) {
+                    return $item->quantity * $item->item->Discount;
+                } else {
+                    return $item->quantity * $item->item->price;
+                }
+            });
+
+            $deliveryCost = 0;
+            $shippingAddress = '';
+
+            if ($request->delivery_method === 'delivery') {
+                $address = UserAddresses::with('area')->find($request->address_id);
+                $deliveryCost = $address->area->delivery_cost;
+                $shippingAddress = $address->area->name . ', ' . $address->address_details;
+            } else {
+                $companyAddress = Area::where('name', 'like', '%أريج الخليج%')->first();
+                $shippingAddress = $companyAddress->name;
+            }
+
+            $depositAmount = 0;
+            $subWithDeposit = 0;
+            if ($request->payment_method === 'stripe' && $request->deposit_type === 'deposit') {
+                $carItems = $cart->items->filter(function ($item) {
+                    return $item->item_type === 'car' ||
+                        ($item->item_type === 'offer' && $item->item->offer_Status);
+                });
+
+                $anOtherItems = $cart->items->filter(function ($item) {
+                    return $item->item_type !== 'car' && $item->item_type !== 'offer';
+                });
+                if($carItems){
+                    $depositAmount = $carItems->sum(function ($item) {
+                        return $item->quantity * $item->item->deposit_amount;
+                    });
+                }
+                if ($anOtherItems){
+                    $subWithDeposit =  $anOtherItems->sum(function ($item) {
+                        return $item->quantity * $item->item->price;
+                    });
+                }
+
+            }
+
+
+            if ($request->payment_method === 'stripe' && $request->deposit_type === 'deposit') {
+                $totalAmount = $depositAmount + $subWithDeposit + $deliveryCost;
+                return $this->sendResponse([
+                    'subtotal' => $depositAmount + $subWithDeposit,
+                    'delivery_cost' => $deliveryCost,
+                    'total_amount' => $totalAmount,
+                    'shipping_address' => $shippingAddress,
+                ], 'تم حساب إجمالي فاتورة السلة بنجاح');
+            }
+
+            $totalAmount = $subtotal + $deliveryCost;
+            return $this->sendResponse([
+                'subtotal' => $subtotal,
+                'delivery_cost' => $deliveryCost,
+                'total_amount' => $totalAmount,
+                'shipping_address' => $shippingAddress,
+            ], 'تم حساب إجمالي فاتورة السلة بنجاح');
+
+        } catch (\Exception $e) {
+            return $this->sendServerError('فشل في حساب إجمالي فاتورة السلة: ' . $e->getMessage());
+        }
+    }
+
+    public function checkout(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'delivery_method' => 'required|string|in:pickup,delivery',
+            'address_id' => 'required_if:delivery_method,delivery|exists:user_addresses,id',
+            'payment_method' => 'required|string|in:cash,stripe',
+            'deposit_type' => 'required_if:payment_method,stripe|string|in:full,deposit',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError($validator->errors());
+        }
+
+        try {
+            $cart = Cart::with('items.item')->where('user_id', Auth::id())->first();
+
+            if (!$cart || $cart->items->isEmpty()) {
+                return $this->sendError('Cart is empty');
+            }
+
+            $subtotal = $cart->items->sum(function ($item) {
+                if ($item->item_type === 'offer' && $item->item->offer_Status) {
+                    return $item->quantity * $item->item->Discount;
+                } else {
+                    return $item->quantity * $item->item->price;
+                }
+            });
+
+            $deliveryCost = 0;
+            $shippingAddress = '';
+
+            if ($request->delivery_method === 'delivery') {
+                $address = UserAddresses::with('area')->find($request->address_id);
+                $deliveryCost = $address->area->delivery_cost;
+                $shippingAddress = $address->area->name . ', ' . $address->address_details;
+            } else {
+                $companyAddress = Area::where('name', 'like', '%أريج الخليج%')->first();
+                $shippingAddress = $companyAddress->name;
+            }
+
+            $depositAmount = 0;
+            $subWithDeposit = 0;
+            if ($request->payment_method === 'stripe' && $request->deposit_type === 'deposit') {
+                $carItems = $cart->items->filter(function ($item) {
+                    return $item->item_type === 'car' ||
+                        ($item->item_type === 'offer' && $item->item->offer_Status);
+                });
+
+                $anOtherItems = $cart->items->filter(function ($item) {
+                    return $item->item_type !== 'car' && $item->item_type !== 'offer';
+                });
+                if($carItems){
+                    $depositAmount = $carItems->sum(function ($item) {
+                        return $item->quantity * $item->item->deposit_amount;
+                    });
+                }
+                if ($anOtherItems){
+                    $subWithDeposit =  $anOtherItems->sum(function ($item) {
+                        return $item->quantity * $item->item->price;
+                    });
+                }
+
+            }
+
+
+            if ($request->payment_method === 'stripe' && $request->deposit_type === 'deposit') {
+                $totalAmount = $depositAmount + $subWithDeposit + $deliveryCost;
+            } else{
+                $totalAmount = $subtotal + $deliveryCost;
+            }
+
+            $order = Orders::create([
+                'user_id' => Auth::id(),
+                'status_id' => 1,
+                'total_amount' => $totalAmount,
+                'shipping_address' => $shippingAddress,
+                'payment_method' => $request->payment_method,
+                'payment_status' => $request->payment_method === 'stripe' ? 'pending' : 'cash_pending',
+                'delivery_method' => $request->delivery_method,
+                'address_details' => $shippingAddress,
+                'delivery_cost' => $deliveryCost,
+                'deposit_amount' => $depositAmount,
+                'deposit_paid' => $request->payment_method === 'stripe' && $request->deposit_type === 'deposit',
+            ]);
+
+            // إضافة عناصر الطلب
+            foreach ($cart->items as $cartItem) {
+                $orderItem = OrderItems::create([
+                    'order_id' => $order->id,
+                    'item_id' => $cartItem->item_id,
+                    'item_type' => $cartItem->item_type,
+                    'quantity' => $cartItem->quantity,
+                    'price' => $cartItem->item->price,
+                ]);
+
+                // إذا كانت سيارة، حفظ التفاصيل الإضافية
+                if ($cartItem->item_type === 'App\Models\CarsForSales' && $cartItem->carDetails) {
+                    OrderCarDetail::create([
+                        'order_item_id' => $orderItem->id,
+                        'birth_date' => $cartItem->carDetails->birth_date,
+                        'place_of_birth' => $cartItem->carDetails->place_of_birth,
+                        'national_id' => $cartItem->carDetails->national_id,
+                        'id_front_face' => $cartItem->carDetails->id_front_face,
+                        'id_back_face' => $cartItem->carDetails->id_back_face,
+                        'driving_license' => $cartItem->carDetails->driving_license,
+                    ]);
+                }
+            }
+
+            $cart->items()->delete();
+
+            // إنشاء الإشعارات
+            $this->createNotifications($order);
+
+            // إذا كان الدفع عبر stripe، نعيد رابط الدفع
+            if ($request->payment_method === 'stripe') {
+                $paymentData = [
+                    'order_id' => $order->id,
+                    'amount' => $totalAmount,
+                    'description' => 'Payment for order #' . $order->id,
+                    'deposit_type' => $request->deposit_type,
+                ];
+
+                return $this->sendResponse([
+                    'order' => $order,
+                    'payment_required' => true,
+                    'payment_data' => $paymentData,
+                ], 'Order created successfully. Payment required.');
+            }
+
+            return $this->sendCreated($order, 'Order placed successfully');
+        } catch (\Exception $e) {
+            return $this->sendServerError('Failed to place order: ' . $e->getMessage());
+        }
+    }
+
+    public function getOrders()
     {
         try {
-            $user = Auth::user();
-            $carId = $request->input('car_id');
-            $car = CarsForRent::findOrFail($carId);
-            $start_date = Carbon::createFromFormat('d/m/Y', $request->input('start_date_rent'));
-            $end_date = Carbon::createFromFormat('d/m/Y', $request->input('end_date_rent'));
-            $price_after_modification = $request->input('Price_After_Modification');
+            $orders = Orders::with(['items.item', 'status'])
+                ->where('user_id', Auth::id())
+                ->get();
 
-            // Check if the car is already reserved in the same period
-            $existingBooking = book_car_for_rent::where('car_id', $carId)
-                ->where(function ($query) use ($start_date, $end_date) {
-                    $query->where(function ($query) use ($start_date, $end_date) {
-                        $query->where('start_date_rent', '>=', $start_date)
-                            ->where('start_date_rent', '<=', $end_date);
-                    })
-                    ->orWhere(function ($query) use ($start_date, $end_date) {
-                        $query->where('end_date_rent', '>=', $start_date)
-                            ->where('end_date_rent', '<=', $end_date);
-                    })
-                    ->orWhere(function ($query) use ($start_date, $end_date) {
-                        $query->where('start_date_rent', '<=', $start_date)
-                            ->where('end_date_rent', '>=', $end_date);
-                    });
-                })
-                ->first();
-
-            if ($existingBooking) {
-                // Car is already reserved in the same period
-                return response()->json([
-                    'message' => 'The car cannot be reserved because it is already reserved for this period.',
-                    'existing_booking' => $existingBooking,
-                ], 400);
-            }
-            $bookCar = new book_car_for_rent();
-            $bookCar->user_id = $user->id;
-            $bookCar->car_id = $car->id;
-            $bookCar->start_date_rent = $start_date;
-            $bookCar->end_date_rent = $end_date;
-            $bookCar->price_after_modification = $price_after_modification;
-            $bookCar->save();
-
-            return response()->json([
-                'message' => 'Car booked successfully! But you must pay to confirm the reservation.',
-                'book_car_for_rent' => $bookCar,
-                'car' => $car,
-                'price_after_modification' => $price_after_modification,
-            ]);
+            return $this->sendResponse($orders, 'Orders retrieved successfully');
         } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Failed to book car. Please try again.',
-                'error' => $e->getMessage(),
-            ], 404);
+            return $this->sendServerError('Failed to retrieve orders: ' . $e->getMessage());
         }
     }
 
-    public function addImagesForDriving_Certificate(Request $request, int $bookId)
+    public function getOrder($orderId)
     {
-        $validator = Validator::make($request->all(), [
-            'Images' => 'array',
-            'Images.*' => 'required|array',
-            'Images.*.*' => 'required|integer',
-        ]);
+        try {
+            $order = Orders::with(['items.item', 'status'])
+                ->where('user_id', Auth::id())
+                ->find($orderId);
 
-        if ($validator->fails()) {
-            return response()->json(['message' => $validator->errors()], 400);
-        }
-
-        $images = $request->input('Images');
-        $imageFiles = [];
-        $i = 1;
-
-        foreach ($images as $image) {
-            $imageData = pack('C*', ...$image);
-            $imageName = 'image_' . uniqid() . '.jpg';
-            $imageFiles[] = [
-                'index' => $i,
-                'name' => $imageName,
-                'image' => $imageData
-            ];
-            $i++;
-        }
-
-        $storedImages = [];
-        $j = 1;
-        foreach ($imageFiles as $imageFile) {
-            $fileIndex = $imageFile['index'];
-            $fileName = $imageFile['name'];
-            $fileContent = $imageFile['image'];
-
-            $filePath = '/images/' . $fileName;
-            Storage::disk('public')->put($filePath, $fileContent);
-
-            $imageUrl = asset('storage' . $filePath);
-
-            $storedImages[] = [
-                'index' => $fileIndex,
-                'name' => $fileName,
-                'image_url' => $imageUrl
-            ];
-
-            $URL_Images[] = $imageUrl ;
-        }
-
-        $drivingCertificate = json_encode($URL_Images);
-
-        DB::table('book_car_for_rent')->where('id', $bookId)->update(['Driving_certificate' => $drivingCertificate]);
-
-        return response()->json(['message' => 'Images stored successfully.', 'images' => $storedImages, 'url' => $URL_Images]);
-    }
-
-    public function addImagesForNational_identity(Request $request, int $bookId)
-    {
-        $validator = Validator::make($request->all(), [
-            'Images' => 'array',
-            'Images.*' => 'required|array',
-            'Images.*.*' => 'required|integer',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['message' => $validator->errors()], 400);
-        }
-
-        $images = $request->input('Images');
-        $imageFiles = [];
-        $i = 1;
-
-        foreach ($images as $image) {
-            $imageData = pack('C*', ...$image);
-            $imageName = 'image_' . uniqid() . '.jpg';
-            $imageFiles[] = [
-                'index' => $i,
-                'name' => $imageName,
-                'image' => $imageData
-            ];
-            $i++;
-        }
-
-        $storedImages = [];
-        $j = 1;
-        foreach ($imageFiles as $imageFile) {
-            $fileIndex = $imageFile['index'];
-            $fileName = $imageFile['name'];
-            $fileContent = $imageFile['image'];
-
-            $filePath = '/images/' . $fileName;
-            Storage::disk('public')->put($filePath, $fileContent);
-
-            $imageUrl = asset('storage' . $filePath);
-
-            $storedImages[] = [
-                'index' => $fileIndex,
-                'name' => $fileName,
-                'image_url' => $imageUrl
-            ];
-
-            $URL_Images[] = $imageUrl ;
-        }
-
-        $drivingCertificate = json_encode($URL_Images);
-
-        DB::table('book_car_for_rent')->where('id', $bookId)->update(['National_identity' => $drivingCertificate]);
-
-        return response()->json(['message' => 'Images stored successfully.', 'images' => $storedImages, 'url' => $URL_Images]);
-    }
-
-    /// getReservedDaysWithCarInfo
-    public function getReservedDaysWithCarInfo($carId)
-    {
-        $bookings = book_car_for_rent::where('car_id', $carId)->get();
-
-        if ($bookings->isEmpty()) {
-            return response()->json(['message' => 'No bookings found for the provided car ID']);
-        }
-
-        $reservedDates = [];
-
-        foreach ($bookings as $booking) {
-            $startDate = Carbon::parse($booking->start_date_rent);
-            $endDate = Carbon::parse($booking->end_date_rent);
-            $reservedDays = $endDate->diffInDays($startDate) + 1; // Include the end date
-
-            for ($i = 0; $i < $reservedDays; $i++) {
-                $reservedDate = $startDate->copy()->addDays($i);
-                $reservedDates[] = $reservedDate->format('d/m/Y');
+            if (!$order) {
+                return $this->sendNotFound('Order not found');
             }
+
+            return $this->sendResponse($order, 'Order retrieved successfully');
+        } catch (\Exception $e) {
+            return $this->sendServerError('Failed to retrieve order: ' . $e->getMessage());
         }
-
-        $car = CarsForRent::findOrFail($carId);
-
-        return response()->json([
-            'reserved_dates' => $reservedDates,
-            'car_info' => $car
-        ]);
     }
 
-
-    public function getUserAllOrders()
+    protected function createNotifications(Orders $order)
     {
-        $user = Auth::user();
+        // Notification for admin
+        $order->notifications()->create([
+            'type' => 'new_order',
+            'data' => [
+                'message' => 'New order #' . $order->id . ' has been placed',
+                'order_id' => $order->id,
+            ],
+        ]);
 
-        $reservations = book_car_for_rent::where('user_id', $user->id)->get();
-
-        return $reservations;
+        // Notification for user
+        Auth::user()->notifications()->create([
+            'type' => 'order_confirmation',
+            'data' => [
+                'message' => 'Your order #' . $order->id . ' has been received and is being processed',
+                'order_id' => $order->id,
+            ],
+        ]);
     }
 }

@@ -36,30 +36,18 @@ class User extends Authenticatable
         'remember_token',
     ];
 
-         public function orders()
-    {
-        return $this->hasMany(Order::class);
-    }
-    public function bookcarforrent()
-    {
-        return $this->hasMany(book_car_for_rent::class);
-    }
-    public function ExternalMaintenance()
-    {
-        return $this->hasMany(ExternalMaintenance::class);
-    }
-
-
-    public function internalMaintenance()
-    {
-        return $this->hasMany(InternalMaintenance::class);
-    }
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
     protected $casts = [
         'email_verified_at' => 'datetime',
     ];
+
+    public function notifications()
+    {
+        return $this->morphMany(Notification::class, 'notifiable');
+    }
+
+    public function addresses()
+    {
+        return $this->hasMany(UserAddresses::class);
+    }
+
 }

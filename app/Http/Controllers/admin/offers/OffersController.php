@@ -10,17 +10,16 @@ use Illuminate\Support\Facades\DB;
 
 Class OffersController extends Controller {
 
-//    public function __construct()
-//    {
-//        $this->middleware('auth:sanctum');
-//    }
+    public function __construct()
+    {
+        $this->middleware('auth:sanctum');
+    }
 
     function saveCarsWithDiscount()
     {
         $carsWithDiscount = DB::table('cars_for_sales')
             ->where('Discount', '!=', 0.00)
             ->where('offer_Status', 0)
-            ->where('deleted_at',null)
             ->get();
 
         $carIds = $carsWithDiscount->pluck('id')->toArray();

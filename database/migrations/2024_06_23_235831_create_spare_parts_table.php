@@ -6,29 +6,22 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('spare_parts', function (Blueprint $table) {
             $table->id();
-            $table->json('Images')->nullable();
-            $table->string('Name');
-            $table->string('Brand');
-            $table->string('Description');
-            $table->string('Material')->nullable();
+            $table->string('name');
+            $table->string('brand');
+            $table->string('description');
             $table->integer('price');
-            $table->json('Features')->nullable();
-            $table->string('Additional_information')->nullable();
-            $table->integer('AllQuantity');
+            $table->string('additional_information')->nullable();
+            $table->integer('quantity');
+            $table->integer('status');
             $table->timestamps();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
+
     public function down(): void
     {
         Schema::dropIfExists('spare_parts');

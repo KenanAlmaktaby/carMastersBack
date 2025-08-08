@@ -13,24 +13,26 @@ return new class extends Migration
     {
         Schema::create('cars_for_sales', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('Car_Brand_Id');
-            $table->string('Model');
-            $table->string('Type');
-            $table->string('Car_Class');
-            $table->string('Car_Transmission');
-            $table->string('Propulsion_Type');
-            $table->string('Engine_Type');
-            $table->string('Engine_Size');
-            $table->string('Fuel_Tank_Capacity');
-            $table->string('Fuel_Type');
-            $table->string('Fuel_Economy');
-            $table->string('Number_Of_Seats');
-            $table->string('Agency_Warranty');
-            $table->string('Number_Of_Cars')->nullable();
-            $table->string('Deposit_Amount');
-            $table->string('Price');
+            $table->unsignedBigInteger('car_brand_id');
+            $table->string('model');
+            $table->string('type');
+            $table->string('car_class');
+            $table->string('car_transmission');
+            $table->string('propulsion_type');
+            $table->string('engine_type');
+            $table->string('engine_size');
+            $table->string('fuel_tank_capacity');
+            $table->string('fuel_type');
+            $table->string('fuel_economy');
+            $table->string('color');
+            $table->string('number_of_seats');
+            $table->string('agency_warranty');
+            $table->string('number_of_cars')->nullable();
+            $table->string('deposit_amount');
+            $table->string('price');
+            $table->boolean('status');
             $table->timestamps();
-            $table->foreign('Car_Brand_Id')->references('id')->on('car_brands')->onDelete('cascade');
+            $table->foreign('car_brand_id')->references('id')->on('car_brands')->onDelete('cascade');
 
         });
     }

@@ -8,7 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 class SpareParts extends Model
 {
     use HasFactory;
-    
+
     protected $table = 'spare_parts';
-    protected $fillable = ['Images','Name','Brand','Description','Material','price','Features','Additional_information','AllQuantity'];
+    protected $fillable = ['name','brand','description','price',
+        'additional_information','quantity','status'];
+
+    public function images()
+    {
+        return $this->hasMany(SparePartImages::class, 'spare_part_id');
+    }
 }

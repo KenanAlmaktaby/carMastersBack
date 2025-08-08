@@ -9,10 +9,11 @@ class Accessories extends Model
 {
     use HasFactory;
     protected $table = 'accessories';
-    protected $fillable = ['Images','Name','Brand','Description','Material','price','Features','Additional_information','AllQuantity'];
+    protected $fillable = ['name','brand','description','material','price',
+        'additional_information','quantity','status'];
 
-    public function colorsRelation()
+    public function images()
     {
-        return $this->belongsToMany(AccessoriesColors::class, 'accessories_colors', 'color_id', 'accessory_id')->withPivot('quantity');
+        return $this->hasMany(AccessoriesImages::class, 'accessory_id');
     }
 }

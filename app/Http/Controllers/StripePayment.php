@@ -1,18 +1,16 @@
 <?php
 
-namespace App\Http\Controllers\user\payment;
+namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
-use App\Models\book_car_for_rent;
-use App\Models\payment;
+use App\Models\Orders;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Stripe\Stripe;
 use Stripe\StripeClient;
 
-class StripePayment extends Controller
+class StripePayment extends BaseController
 {
-    public function processPayment(Request $request,$bookCarForRentId)
+    public function processPayment(Request $request,$orderId)
     {
         $validator = Validator::make($request->all(), [
             'number'=> 'required|string',
@@ -26,9 +24,17 @@ class StripePayment extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json(['message' => $validator->errors()], 400);
+            return $this->sendError($validator->errors());
         }
         try {
+
+            $order = Orders::findOrFail($orderId);
+
+            // Verify amount matches
+            if ($order->total_amount != $request->amount) {
+                return response()->json(['error' => 'Amount mismatch'], 400);
+            }
+
             $number = $request->number;
             $exp_month = $request->exp_month;
             $exp_year = $request->exp_year;
@@ -61,40 +67,21 @@ class StripePayment extends Controller
                 'amount' => $request->amount,
                 'currency' => 'usd',
                 'source' => $res->id,
-                'description' => $request->description,
+                'description' => "Payment for order #$orderId",
                 'metadata' => [
                     'name' => $name,
                     'email' => $email,
                 ]
             ]);
 
-            $bookCarForRent = book_car_for_rent::find($bookCarForRentId);
+            $order->update([
+                'payment_status' => 'paid',
+            ]);
 
-            if ($bookCarForRent) {
-                $priceAfterModification = $bookCarForRent->Price_After_Modification;
+            return $this->sendResponse($order , "Payment successful");
 
-                if ($priceAfterModification == $response->amount) {
-                    $payment = new Payment([
-                        'Price_Card' => $response->amount,
-                        'Price_Type' => 'SAR',
-                        'book_id' => $bookCarForRentId,
-                    ]);
-                    $payment->save();
-
-                    return response()->json([
-                        'message' => 'Full amount paid. Payment successful.',
-                        'status' => $response->status,
-                        'amount' => $response->amount,
-                        'data' => $response
-                    ]);
-                } else {
-                    return response()->json(['message' => 'Payment amount does not match.']);
-                }
-            } else {
-                return response()->json(['message' => 'Book car for rent not found.']);
-            }
         } catch (\Exception $e) {
-            return response()->json(['response' => 'error ' . $e->getMessage()], 500);
+            return $this->sendServerError( 'Server Error : ' . $e->getMessage());
         }
     }
 }

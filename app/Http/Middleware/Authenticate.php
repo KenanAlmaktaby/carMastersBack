@@ -7,11 +7,22 @@ use Illuminate\Http\Request;
 
 class Authenticate extends Middleware
 {
-    /**
-     * Get the path the user should be redirected to when they are not authenticated.
-     */
-    protected function redirectTo(Request $request): ?string
+
+    protected function redirectTo($request)
     {
-        return $request->expectsJson() ? null : route('login');
+        // For API requests, always return JSON response
+        if ($request->is('api/*')) {
+            abort(response()->json([
+                'message' => 'Unauthenticated.',
+                'success' => false
+            ], 401));
+        }
+
+        // Only attempt redirect for web routes if login route exists
+        if (!app('router')->has('login')) {
+            abort(401, 'Unauthenticated');
+        }
+
+        return route('login');
     }
 }

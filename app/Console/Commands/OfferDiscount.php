@@ -27,11 +27,13 @@ class OfferDiscount extends Command
 
         foreach ($cars as $car) {
             $yearsSinceCreation = $car->created_at->diffInYears(now());
-            $priceInt = (int) str_replace(',', '', $car->Price);
+            $priceInt = (int) str_replace(',', '', $car->price);
             if ($yearsSinceCreation >= 2) {
                 $car->Discount = $priceInt - ($priceInt * 0.1);
+                $car->discount_value = '10%';
             } elseif ($yearsSinceCreation >= 1) {
                 $car->Discount = $priceInt - ($priceInt * 0.05);
+                $car->discount_value = '5%';
             }
 
             $car->save();

@@ -13,15 +13,14 @@ return new class extends Migration
     {
         Schema::create('accessories', function (Blueprint $table) {
             $table->id();
-            $table->json('Images')->nullable();
-            $table->string('Name');
-            $table->string('Brand');
-            $table->string('Description');
-            $table->string('Material')->nullable();
+            $table->string('name');
+            $table->string('brand');
+            $table->string('description');
+            $table->string('material')->nullable();
             $table->integer('price');
-            $table->json('Features')->nullable();
-            $table->string('Additional_information')->nullable();
-            $table->integer('AllQuantity');
+            $table->string('additional_information')->nullable();
+            $table->integer('quantity');
+            $table->boolean('status');
             $table->timestamps();
         });
     }

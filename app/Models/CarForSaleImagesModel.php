@@ -8,11 +8,11 @@ use Illuminate\Database\Eloquent\Model;
 class CarForSaleImagesModel extends Model
 {
     use HasFactory;
-    protected $table = 'car_for_sale_images';
-    protected $fillable = ['car_color_id','url'];
+    protected $table = 'car_images';
+    protected $fillable = ['car_id','url'];
 
-    public function carColor()
+    public function carImages()
     {
-        return $this->belongsTo(CarColors::class, 'car_color_id', 'id');
+        return $this->belongsTo(CarsForSales::class, 'car_id', 'id');
     }
 }

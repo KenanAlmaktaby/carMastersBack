@@ -1,133 +1,181 @@
 <?php
 
-use App\Http\Controllers\admin\add\AddAccessoriesController;
-use App\Http\Controllers\admin\add\AddCarForRentController;
-use App\Http\Controllers\admin\add\AddCarForSalesController;
-use App\Http\Controllers\admin\add\AddSparePartsController;
-use App\Http\Controllers\admin\delete\DeleteOneObjectController;
+use App\Http\Controllers\AccessoryController;
+use App\Http\Controllers\AddressController;
 use App\Http\Controllers\admin\offers\OffersController;
-use App\Http\Controllers\admin\update\UpdateAccessoryController;
-use App\Http\Controllers\admin\update\UpdateCarForSaleController;
-use App\Http\Controllers\admin\update\UpdatePrice;
-use App\Http\Controllers\User\orders\CarOrdersController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\AdminOrderController;
+use App\Http\Controllers\AreaController;
+use App\Http\Controllers\BrandController;
+use App\Http\Controllers\CarController;
+use App\Http\Controllers\CartController;
+use App\Http\Controllers\ComfortController;
+use App\Http\Controllers\ExteriorController;
+use App\Http\Controllers\ImagesController;
+use App\Http\Controllers\LoginRegisterController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\SafetyMeansController;
+use App\Http\Controllers\SparePartController;
+use App\Http\Controllers\TechnologyController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Middleware\Logging;
-use App\Http\Controllers\LoginRegisterController;
-use App\Http\Controllers\ExternalMaintenanceController;
-use App\Http\Controllers\get\GetAllDataController;
-use App\Http\Controllers\get\GetColorsController;
-use App\Http\Controllers\get\GetOneObjectController;
-use App\Http\Controllers\InternalMaintenanceController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\SearchController;
-use App\Http\Controllers\user\payment\StripePayment;
-use App\Models\ExternalMaintenance;
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
+
+Route::middleware(Logging::class)->group(function () {
+
+    Route::controller(LoginRegisterController::class)->group(function () {
+        Route::post('register', 'register');
+        Route::post('login', 'login');
+        Route::post('loginAdmin', 'loginAdmin');
+    });
 
 });
-Route::middleware(Logging::class)->group(function () {
-    Route::controller(LoginRegisterController::class)->group( function () {
-        Route::post('register', 'register');
-         Route::post('login', 'login');
-         Route::post('loginAdmin', 'loginAdmin');
 
+Route::middleware(['auth:sanctum', Logging::class])->group(function () {
+    Route::prefix('app/user')->group(function () {
+
+        Route::prefix('cart')->group(function () {
+            Route::get('/', [CartController::class, 'getCart']);
+            Route::post('/add', [CartController::class, 'addToCart']);
+            Route::put('/update/{itemId}', [CartController::class, 'updateCartItem']);
+            Route::delete('/remove/{itemId}', [CartController::class, 'removeFromCart']);
         });
 
-        Route::post('searchcarforsaleByNameAndModel', [SearchController::class, 'searchcarforsaleByNameAndModel']);
-        Route::post('searchcarforrentByNameAndModel', [SearchController::class, 'searchcarforrentByNameAndModel']);
-        Route::post('searchaccessoriesByNameAndModel', [SearchController::class, 'searchaccessoriesByNameAndModel']);
-
-        //orders
-        Route::post('orderCarForRent', [OrderController::class, 'orderCarForRent']);
-        Route::put('addImagesForDriving_Certificate/{id}', [OrderController::class, 'addImagesForDriving_Certificate']);
-        Route::put('addImagesForNational_identity/{id}', [OrderController::class, 'addImagesForNational_identity']);
-        Route::get('getUserAllOrders', [OrderController::class, 'getUserAllOrders']);
-
-
-
-        Route::get('Print_Order_Information', [OrderController::class, 'Print_Order_Information']);
-        // get all data api
-        Route::get('app/get/getAllCarsForSale', [GetAllDataController::class, 'getAllCarsForSale']);
-        Route::get('app/get/getAllAccessories', [GetAllDataController::class, 'getAllAccessories']);
-        Route::get('app/get/getAllSapreParts', [GetAllDataController::class, 'getAllSapreParts']);
-        Route::get('app/get/getAllCarsForRent', [GetAllDataController::class, 'getAllCarsForRent']);
-        Route::get('app/get/getAllColors', [GetAllDataController::class, 'getAllColors']);
-        Route::get('app/get/getAllBrands',[GetAllDataController::class, 'getAllBrands']);
-        Route::get('app/get/getAllSafetyMeans',[GetAllDataController::class, 'getAllSafetyMeans']);
-        Route::get('app/get/getAllComfortSpecifications',[GetAllDataController::class, 'getAllComfortSpecifications']);
-        Route::get('app/get/getAllTechnologies',[GetAllDataController::class, 'getAllTechnologies']);
-        Route::get('app/get/getAllExteriorEquipments',[GetAllDataController::class, 'getAllExteriorEquipments']);
-
-
-        // get one object api
-        Route::get('app/get/getCarForSaleById', [GetOneObjectController::class, 'getCarForSaleById']);
-        Route::get('app/get/getAccessoryById', [GetOneObjectController::class, 'getAccessoryById']);
-        Route::get('app/get/getSparePartsById', [GetOneObjectController::class, 'getSparePartsById']);
-        Route::get('app/get/getCarForRentById', [GetOneObjectController::class, 'getCarForRentById']);
-
-
-        // get colors api
-        Route::get('app/get/getColorsByCarId', [GetColorsController::class, 'getColorsByCarId']);
-        //
-        Route::get('app/get/getColorsByAccessoryId', [GetColorsController::class, 'getColorsByAccessoryId']);
-
-        // add car for sale and its info
-        Route::post('app/admin/add/addCarForSale', [AddCarForSalesController::class, 'addCarForSale']);
-        Route::post('app/admin/add/addCarSaleColorsAndImages', [AddCarForSalesController::class, 'addCarSaleColorsAndImages']);
-        Route::post('app/admin/add/addCarSaleSafetyMeans',[AddCarForSalesController::class, 'addCarSaleSafetyMeans']);
-        Route::post('app/admin/add/addCarSaleComfort',[AddCarForSalesController::class, 'addCarSaleComfort']);
-        Route::post('app/admin/add/addCarSaleTechnology',[AddCarForSalesController::class, 'addCarSaleTechnology']);
-        Route::post('app/admin/add/addCarSaleExterior',[AddCarForSalesController::class, 'addCarSaleExterior']);
-
-        Route::post('app/admin/add/addAccessory', [AddAccessoriesController::class, 'addAccessory']);
-        Route::post('app/admin/add/addAccessoryColors', [AddAccessoriesController::class, 'addAccessoryColors']);
-        Route::post('app/admin/add/AddSpareParts', [AddSparePartsController::class, 'AddSpareParts']);
-        Route::post('app/admin/add/addCarForRent', [AddCarForRentController::class, 'addCarForRent']);
-        //update car for sale
-        Route::put('app/admin/update/updateCarForSale/{id}',[UpdateCarForSaleController::class, 'updateCarForSale']);
-        Route::put('app/admin/update/updateCarQuantity/{id}', [UpdateCarForSaleController::class, 'updateCarQuantity']);
-        Route::put('app/admin/update/updateCarSaleColor/{id}', [UpdateCarForSaleController::class, 'updateCarSaleColor']);
-
-        Route::put('app/admin/add/addImagesForSpareParts/{id}', [AddSparePartsController::class, 'addImagesForSpareParts']);
-        Route::put('app/admin/update/updateColorAccessoryQuantity/{id}', [UpdateAccessoryController::class, 'updateColorAccessoryQuantity']);
-        Route::put('app/admin/add/addImagesForRent/{id}', [AddCarForRentController::class, 'addImagesForRent']);
-        Route::put('app/admin/add/addImagesForAccessory/{id}', [AddAccessoriesController::class, 'addImagesForAccessory']);
-        //UpdatePrice
-        Route::put('app/admin/update/UpdateSparePartsPrice/{id}', [UpdatePrice::class, 'UpdateSparePartsPrice']);
-        Route::put('app/admin/update/UpdateCarForRentPrice/{id}', [UpdatePrice::class, 'UpdateCarForRentPrice']);
-        Route::put('app/admin/update/UpdateCarForSalePrice/{id}', [UpdatePrice::class, 'UpdateCarForSalePrice']);
-        Route::put('app/admin/update/UpdateAccessoryPrice/{id}', [UpdatePrice::class, 'UpdateAccessoryPrice']);
-
-
-
-
-        Route::delete('app/admin/delete/deleteCarForSaleById/{id}', [DeleteOneObjectController::class, 'deleteCarForSaleById']);
-        Route::delete('app/admin/delete/deleteCarSaleSafety/{car_id}/{safety_id}', [DeleteOneObjectController::class, 'deleteCarSaleSafety']);
-        Route::delete('app/admin/delete/deleteCarSaleComfort/{car_id}/{comfort_id}', [DeleteOneObjectController::class, 'deleteCarSaleComfort']);
-        Route::delete('app/admin/delete/deleteCarSaleTechnology/{car_id}/{technology_id}', [DeleteOneObjectController::class, 'deleteCarSaleTechnology']);
-        Route::delete('app/admin/delete/deleteCarSaleExterior/{car_id}/{exterior_id}', [DeleteOneObjectController::class, 'deleteCarSaleExterior']);
-        Route::delete('app/admin/delete/deleteAccessoryById/{id}', [DeleteOneObjectController::class, 'deleteAccessoryById']);
-        Route::delete('app/admin/delete/deleteCarForRentById/{id}', [DeleteOneObjectController::class, 'deleteCarForRentById']);
-        Route::delete('app/admin/delete/deleteSparePartsById/{id}', [DeleteOneObjectController::class, 'deleteSparePartsById']);
-
-
-        Route::get('app/admin/offers/saveCarsWithDiscount', [OffersController::class, 'saveCarsWithDiscount']);
-        Route::put('app/admin/offers/acceptanceAdmin/{car_id}', [OffersController::class, 'acceptanceAdmin']);
-        Route::get('app/admin/offers/getofferuser', [OffersController::class, 'getofferuser']);
-        Route::put('app/admin/offers/checkCarStatus', [OffersController::class, 'checkCarStatus']);
-        Route::post('addExternalMaintenanceOrder', [ExternalMaintenanceController::class, 'addExternalMaintenanceOrder']);
-        Route::post('addInternalMaintenance', [InternalMaintenanceController::class, 'addInternalMaintenance']);
-
-
-        //pyment
-        Route::post('app/user/payment/makePayment/{bookCarForRentId}', [StripePayment::class,'processPayment']);
-
-        // orders
-        Route::post('app/user/orders/bookCarForSale',[CarOrdersController::class,'bookCarForSale']);
-        Route::get('getReservedDaysWithCarInfo/{car_id}', [OrderController::class,'getReservedDaysWithCarInfo']);
-
+        Route::prefix('orders')->group(function () {
+            Route::post('/checkout', [OrderController::class, 'checkout']);
+            Route::get('/', [OrderController::class, 'getOrders']);
+            Route::get('/{orderId}', [OrderController::class, 'getOrder']);
+        });
 
     });
+
+    Route::prefix('app/admin/orders')->group(function () {
+        Route::get('/', [AdminOrderController::class, 'getAllOrders']);
+        Route::put('/{orderId}/status', [AdminOrderController::class, 'updateOrderStatus']);
+    });
+
+    Route::prefix('app/area')->group(function () {
+
+        Route::post('add', [AreaController::class, 'addArea']);
+        Route::get('get', [AreaController::class, 'getAreas']);
+        Route::put('update/{id}',[AreaController::class,'updateArea']);
+
+    });
+
+    Route::prefix('app/address')->group(function () {
+
+        Route::post('add', [AddressController::class, 'addAddress']);
+        Route::get('get', [AddressController::class, 'getMyAddresses']);
+        Route::put('update/{addressId}',[AddressController::class,'updateAddress']);
+        Route::delete('delete/{addressId}',[AddressController::class,'deleteAddress']);
+
+    });
+
+    Route::prefix('app/brands')->group(function () {
+
+        Route::get('get', [BrandController::class, 'getAllBrands']);
+
+    });
+
+    Route::get('app/admin/offers/saveCarsWithDiscount',[OffersController::class,'saveCarsWithDiscount']);
+    Route::put('app/admin/offers/acceptanceAdmin/{carId}',[OffersController::class,'acceptanceAdmin']);
+    Route::get('app/admin/offers/getofferuser',[OffersController::class,'getofferuser']);
+
+    Route::prefix('app/cars')->group(function () {
+
+        Route::post('add', [CarController::class, 'addCarForSale']);
+        Route::get('get', [CarController::class, 'getAllCars']);
+        Route::get('get/{carId}',[CarController::class,'getCarForSaleById']);
+
+    });
+
+    Route::prefix('app/accessories')->group(function () {
+
+        Route::post('add', [AccessoryController::class, 'addAccessory']);
+        Route::get('get', [AccessoryController::class, 'getAllAccessories']);
+        Route::get('get/{accessoryId}',[AccessoryController::class,'getAccessoryById']);
+
+    });
+
+    Route::prefix('app/spare-parts')->group(function () {
+
+        Route::post('add', [SparePartController::class, 'addSparePart']);
+        Route::get('get', [SparePartController::class, 'getAllSpareParts']);
+        Route::get('get/{spare_part_id}',[SparePartController::class,'getSparePartById']);
+
+    });
+
+    Route::prefix('app/images')->group(function () {
+        Route::post('add', [ImagesController::class, 'addCarImages']);
+
+        Route::post('accessory-images/add', [ImagesController::class, 'addAccessoryImages']);
+
+        Route::post('spare-part-images/add', [ImagesController::class, 'addSparePartImages']);
+    });
+
+    Route::prefix('app/safety')->group(function () {
+        // Add
+        Route::post('add', [SafetyMeansController::class, 'addCarSafetyMeans']);
+
+        // Get
+        Route::get('get',[SafetyMeansController::class,'getAllSafetyMeans']);
+        // Update routes
+
+
+        // Delete routes
+    });
+
+    Route::prefix('app/comfort')->group(function () {
+        // Add routes
+        Route::post('add', [ComfortController::class, 'addCarComfort']);
+
+        // Get
+        Route::get('get',[ComfortController::class,'getAllComfortSpecifications']);
+
+        // Update routes
+
+
+        // Delete routes
+
+
+        // Other authenticated routes
+    });
+
+    Route::prefix('app/technology')->group(function () {
+        // Add routes
+        Route::post('add', [TechnologyController::class, 'addCarTechnology']);
+
+        // Get
+        Route::get('get',[TechnologyController::class,'getAllTechnologies']);
+
+        // Update routes
+
+
+        // Delete routes
+
+
+        // Other authenticated routes
+    });
+
+    Route::prefix('app/exterior')->group(function () {
+        // Add routes
+        Route::post('add', [ExteriorController::class, 'addCarExterior']);
+
+        // Get
+        Route::get('get',[ExteriorController::class,'getAllExteriorEquipments']);
+
+        // Update routes
+
+
+        // Delete routes
+
+
+        // Other authenticated routes
+    });
+});
+// Optional: Fallback route for API
+Route::fallback(function () {
+    return response()->json([
+        'success' => false,
+        'message' => 'API endpoint not found'
+    ], 404);
+});
